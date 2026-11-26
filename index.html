@@ -70,6 +70,11 @@
   }
   .tab:hover { color: var(--title); }
   .tab.active { color: var(--title); font-weight: 650; border-bottom-color: var(--title); background: #f7faff; }
+  .subtabs { display: flex; gap: 0; margin: 0 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .subtab { border: 0; background: transparent; color: #5c6b86; padding: 9px 14px; cursor: pointer; font-size: 13px; border-bottom: 3px solid transparent; }
+  .subtab:hover { color: var(--title); }
+  .subtab.active { color: var(--title); font-weight: 650; border-bottom-color: var(--title); background: #f7faff; }
+  .comp-note { margin: -4px 0 12px; color: var(--muted); font-size: 12.5px; }
   .stage { padding: 14px 16px 28px; }
   .layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 14px; align-items: start; }
   .layout.solo { grid-template-columns: minmax(0, 1fr); }
@@ -384,6 +389,7 @@ function build() {
       mascotId: uid(5000 + i),
       sid: (1000 + (i % 900)) + (i % 2 ? "L" : "P"),
       packageType: i < 88 ? "Full" : i < 117 ? "Component" : "",
+      packageId: uid(12000 + i),
       packageCount: i < 78 ? 7 : 6,
       acqPackageStatus: "PackageCreated",
       workType: "MMC",
@@ -415,6 +421,7 @@ function build() {
     mascotId: "e6b6d25a-253a-407c-aec3-27f9d51d4e16",
     sid: "1068L",
     packageType: "Full",
+    packageId: "9f9f7a-4c71-4516-8ad5-a1e0c0d4f101",
     qcDetail: "Passed ManualQC",
     received: "2026-05-19",
     pin: 1,
@@ -444,6 +451,7 @@ function build() {
     mascotId: "78a91c7f-db44-49fc-9302-4a4f4e2653",
     sid: "181P",
     packageType: "Component",
+    packageId: "947f8528-1794-470e-a2e1-6d0b91c4aa02",
     qcStatus: "FAIL",
     qcDetail: "Failed Media Validation",
     received: "2026-11-16",
@@ -475,6 +483,7 @@ function build() {
       mascotId: uid(7000 + i),
       sid: (2000 + i) + "L",
       packageType: i % 2 ? "Component" : "Full",
+      packageId: uid(13000 + i),
       packageCount: 2,
       acqPackageStatus: "PackageCreated",
       workType: "MMC",
@@ -629,7 +638,74 @@ function build() {
     }));
   }
 
+  attachParts(assets);
+  attachParts(fails);
   return { assets, fails, deliveries: deliveries.concat(emeaDeliveries), replacements };
+}
+
+const AUDIO_MENU = [
+  ["Surround (5.1)", "Primary", "English (Undifferentiated)"],
+  ["Stereo (2.0)", "Primary", "English (Undifferentiated)"],
+  ["Stereo (2.0)", "Music and effects", "English (Undifferentiated)"],
+  ["Stereo (2.0)", "Descriptive-video", "English - United States (en-US)"],
+  ["Stereo (2.0)", "Silence", "No linguistic content (zxx)"]
+];
+const SUBTITLE_MENU = [
+  ["IMSC", "Full", "English (Undifferentiated)"],
+  ["IMSC", "SDH", "English - United States (en-US)"],
+  ["IMSC", "Forced", "Spanish (Latin American)"],
+  ["IMSC", "Translation", "German (Undifferentiated)"],
+  ["IMSC", "Translation", "French (Undifferentiated)"],
+  ["IMSC", "Translation", "Portuguese (Brazilian)"]
+];
+function take(menu, count, shift) {
+  const rows = [];
+  for (let n = 0; n < count; n++) rows.push(menu[(shift + n) % menu.length]);
+  return rows;
+}
+function packageParts(asset, i) {
+  const parts = [];
+  const add = (contentType, descriptor, usage, language) => parts.push({ contentType, descriptor, usage, language });
+  if (asset.packageType === "Full") {
+    add("VIDEO", i % 5 === 0 ? "HDR" : "SDR", "Primary", i % 4 === 0 ? "No linguistic content (zxx)" : "English - United States (en-US)");
+    if (i % 6 === 0) add("VIDEO", "SDR", "Descriptive-video", "English - United States (en-US)");
+    take(AUDIO_MENU, 2 + (i % 3), i).forEach(row => add("AUDIO", row[0], row[1], row[2]));
+    take(SUBTITLE_MENU, 1 + (i % 3), i).forEach(row => add("SUBTITLE", row[0], row[1], row[2]));
+  } else if (asset.packageType === "Component") {
+    const mode = i % 3;
+    if (mode !== 1) take(AUDIO_MENU, 1 + (i % 4), i).forEach(row => add("AUDIO", row[0], row[1], row[2]));
+    if (mode !== 0) take(SUBTITLE_MENU, 1 + (i % 3), i + 1).forEach(row => add("SUBTITLE", row[0], row[1], row[2]));
+  }
+  return parts;
+}
+function showcaseParts(scrid, packageType) {
+  if (scrid === "14306182") {
+    return [
+      { contentType: "VIDEO", descriptor: "SDR", usage: "Primary", language: "English - United States (en-US)" },
+      { contentType: "VIDEO", descriptor: "SDR", usage: "Descriptive-video", language: "English - United States (en-US)" },
+      { contentType: "AUDIO", descriptor: "Surround (5.1)", usage: "Primary", language: "English (Undifferentiated)" },
+      { contentType: "AUDIO", descriptor: "Stereo (2.0)", usage: "Music and effects", language: "English (Undifferentiated)" },
+      { contentType: "AUDIO", descriptor: "Stereo (2.0)", usage: "Primary", language: "English (Undifferentiated)" },
+      { contentType: "AUDIO", descriptor: "Stereo (2.0)", usage: "Silence", language: "No linguistic content (zxx)" },
+      { contentType: "SUBTITLE", descriptor: "IMSC", usage: "Full", language: "English (Undifferentiated)" },
+      { contentType: "SUBTITLE", descriptor: "IMSC", usage: "SDH", language: "English - United States (en-US)" }
+    ];
+  }
+  if (scrid === "19604679" && packageType === "Component") {
+    return [
+      { contentType: "AUDIO", descriptor: "Stereo (2.0)", usage: "Primary", language: "English (Undifferentiated)" },
+      { contentType: "AUDIO", descriptor: "Stereo (2.0)", usage: "Music and effects", language: "English (Undifferentiated)" },
+      { contentType: "AUDIO", descriptor: "Stereo (2.0)", usage: "Silence", language: "No linguistic content (zxx)" },
+      { contentType: "SUBTITLE", descriptor: "IMSC", usage: "Full", language: "German (Undifferentiated)" },
+      { contentType: "SUBTITLE", descriptor: "IMSC", usage: "Forced", language: "French (Undifferentiated)" }
+    ];
+  }
+  return null;
+}
+function attachParts(list) {
+  list.forEach(asset => {
+    asset.parts = showcaseParts(asset.scrid, asset.packageType) || packageParts(asset, asset.id);
+  });
 }
 
 function audit(d) {
@@ -666,7 +742,14 @@ function audit(d) {
 }
 
 const DATA = build();
-const state = { tab: "kpi", sort: {}, filters: clone(DEFAULTS) };
+const state = { tab: "kpi", sort: {}, filters: clone(DEFAULTS), compView: "contentType" };
+const COMP_VIEWS = [
+  { id: "contentType", label: "Content Type" },
+  { id: "descriptor", label: "Descriptor" },
+  { id: "usage", label: "Usage" },
+  { id: "language", label: "Language" }
+];
+const COMP_COLORS = ["#4f78c8", "#1aa3a0", "#e2b422", "#ef8d2a", "#e15d5d", "#7dbb4a", "#8b6cc1", "#5b7c99"];
 
 function sameSet(a, b) {
   if (!a && !b) return true;
@@ -978,24 +1061,55 @@ function renderVideo() {
     ].map(([key, label]) => ({ key, label })), detail, "video"))}
   </div></div>`;
 }
+function componentLines(assets) {
+  const lines = [];
+  assets.forEach(a => {
+    (a.parts || []).forEach(p => lines.push({
+      pin: a.pin || 0,
+      series: a.series,
+      packageType: a.packageType || "",
+      scrid: a.scrid,
+      packageId: a.packageId || "",
+      contentType: p.contentType,
+      descriptor: p.descriptor,
+      usage: p.usage,
+      language: p.language
+    }));
+  });
+  return lines;
+}
 function renderComponents() {
   const rows = population("components");
   const packages = rows.reduce((s, a) => s + a.packageCount, 0);
   const full = rows.filter(a => a.packageType === "Full").length;
   const comp = rows.filter(a => a.packageType === "Component").length;
+  const lines = componentLines(rows);
+  const view = COMP_VIEWS.find(v => v.id === state.compView) || COMP_VIEWS[0];
+  const counts = new Map();
+  lines.forEach(line => counts.set(line[view.id], (counts.get(line[view.id]) || 0) + 1));
+  const bars = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name, value], i) => ({ name, value, color: COMP_COLORS[i % COMP_COLORS.length], label: String(value) }));
+  const subtabs = `<div class="subtabs" role="tablist">${COMP_VIEWS.map(v => `<button type="button" class="subtab ${v.id === view.id ? "active" : ""}" role="tab" aria-selected="${v.id === view.id}" data-comp-view="${v.id}">${esc(v.label)}</button>`).join("")}</div>`;
   return `<div class="layout">${filters("components", "Received Time Date", legend([{ color: "#6fbf62", label: "Almost Ready" }, { color: "#1aa3a0", label: "Complete" }, { color: "#f0a04a", label: "In Progress" }]))}<div>
     ${head("Domino Ready Components Report", "components")}
-    <div class="grid g2even">
+    <div class="grid g3">
       ${card("Assets Ingested", num(rows.length))}
       ${card("Total Packages Received", num(packages))}
+      ${card("Package Components", num(lines.length))}
     </div>
     <div class="grid g2">
       <section class="card chart-card"><h2>Series Completion Tracker</h2>${seriesChart(rows)}</section>
       <section class="card chart-card"><h2>Recieved Packages by Package Type</h2>${donut([{ name: "Component", value: comp, color: "#7ed3ea" }, { name: "Full", value: full, color: "#14b8a6" }], full + comp)}</section>
     </div>
-    ${detailSheet("Domino Ready components", table([
+    ${subtabs}
+    <p class="comp-note">Full packages include video, audio, and subtitles. Each Full package has at least video and audio. Component packages include only audio and subtitles, and the mix and count vary by package.</p>
+    <section class="card chart-card"><h2>Components by ${esc(view.label)}</h2>${bars.length ? vBars(bars, "Components by " + view.label) : `<div class="axis-note">No components in the current filter.</div>`}<div class="axis-note">${esc(view.label)}</div></section>
+    ${detailSheet("Package Components", table([
+      ["series", "Series Title"], ["packageType", "Package Type"], ["scrid", "Scrid"], ["packageId", "Package ID"],
+      ["contentType", "Content Type"], ["descriptor", "Descriptor"], ["usage", "Usage"], ["language", "Language"]
+    ].map(([key, label]) => ({ key, label, hi: key === view.id })), lines, "components-parts"))}
+    <section class="card"><h2>Domino Ready components</h2>${table([
       ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["received", "Received Time"], ["registered", "Registered Time"]
-    ].map(([key, label]) => ({ key, label })), expand(rows), "components"))}
+    ].map(([key, label]) => ({ key, label })), expand(rows), "components")}</section>
   </div></div>`;
 }
 function renderDeliveries() {
@@ -1203,6 +1317,8 @@ function boot() {
   const fromHash = location.hash.replace("#", "");
   if (TABS.some(t => t.id === fromHash)) state.tab = fromHash;
   document.body.addEventListener("click", evt => {
+    const compView = evt.target.closest("[data-comp-view]");
+    if (compView) { state.compView = compView.dataset.compView; render(); return; }
     const tab = evt.target.closest("[data-tab]");
     if (tab && evt.target.closest(".tabs")) { setTab(tab.dataset.tab); return; }
     const reset = evt.target.closest("[data-reset]");
