@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Domino Dashboard V2</title>
+<style>
+  :root {
+    --navy: #163a66;
+    --title: #1e3fbf;
+    --kpi: #1d4ed8;
+    --ink: #3a4558;
+    --muted: #6b7690;
+    --line: #e4eaf3;
+    --card: #ffffff;
+    --page: #eef3f9;
+    --green: #178a45;
+    --teal: #1aa3a0;
+    --gold: #e2b422;
+    --orange: #ef8d2a;
+    --red: #e15d5d;
+    --blue: #4f78c8;
+    --hold: #f0d34a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--page);
+    min-height: 100vh;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: var(--navy);
+    color: #fff;
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+  .crumb { opacity: .92; letter-spacing: .01em; }
+  .proto {
+    border: 1px solid rgba(255,255,255,.45);
+    border-radius: 99px;
+    padding: 2px 10px;
+    font-size: 11px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .tabs {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    padding: 0 8px;
+  }
+  .tab {
+    border: 0;
+    background: transparent;
+    color: #5c6b86;
+    padding: 11px 12px 9px;
+    white-space: nowrap;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    font-size: 13px;
+  }
+  .tab:hover { color: var(--title); }
+  .tab.active { color: var(--title); font-weight: 650; border-bottom-color: var(--title); background: #f7faff; }
+  .stage { padding: 14px 16px 28px; }
+  .layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .layout.solo { grid-template-columns: minmax(0, 1fr); }
+  .filters {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 12px 12px 14px;
+    position: sticky;
+    top: 10px;
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+  }
+  .filters h2 { margin: 0 0 10px; color: var(--title); font-size: 18px; font-weight: 700; }
+  .flabel { display: block; color: var(--title); font-size: 12.5px; font-weight: 650; margin: 10px 0 4px; }
+  .dates { display: flex; justify-content: space-between; gap: 6px; color: #60708a; font-size: 12px; }
+  .dates input, .sel, .ms-btn {
+    width: 100%;
+    border: 1px solid #cfd7e6;
+    background: #fff;
+    border-radius: 3px;
+    padding: 5px 8px;
+    font-size: 12.5px;
+  }
+  .dates input { width: 48%; }
+  .sel { margin-top: 2px; }
+  .ms { position: relative; }
+  .ms-btn { text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  .ms-btn::after { content: ""; border: 4px solid transparent; border-top-color: #60708a; margin-top: 4px; }
+  .ms-menu {
+    display: none;
+    position: absolute;
+    z-index: 30;
+    left: 0; right: 0;
+    background: #fff;
+    border: 1px solid #cfd7e6;
+    box-shadow: 0 10px 24px rgba(22, 40, 80, .12);
+    max-height: 240px;
+    overflow: auto;
+    padding: 6px;
+  }
+  .ms.open .ms-menu { display: block; }
+  .ms-menu label { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; padding: 3px 2px; cursor: pointer; }
+  .ms-search { width: 100%; margin-bottom: 6px; border: 1px solid #cfd7e6; border-radius: 3px; padding: 4px 6px; font-size: 12px; }
+  .swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px; }
+  .legend { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; color: #445068; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+  .reset {
+    margin-top: 14px;
+    width: 100%;
+    border: 1px solid #cfd7e6;
+    background: #f7f9fc;
+    border-radius: 3px;
+    padding: 6px 8px;
+    cursor: pointer;
+    color: var(--title);
+    font-weight: 650;
+  }
+  .reset:hover { background: #eef3fb; }
+  .report-head { display: grid; grid-template-columns: 168px minmax(0, 1fr) 36px; align-items: center; gap: 8px; min-height: 58px; margin-bottom: 12px; }
+  .brand { display: flex; gap: 8px; align-items: center; }
+  .brand-mark {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 40%, #f2d48a, #b8892e 55%, #7d5b16);
+    color: #1c2744; font-weight: 800; font-size: 12px;
+    display: grid; place-items: center; letter-spacing: -.04em;
+  }
+  .brand-text { font-size: 10px; line-height: 1.15; font-weight: 800; letter-spacing: .04em; color: #1c2744; }
+  h1 { margin: 0; color: var(--title); font-size: 28px; font-weight: 750; letter-spacing: -.02em; text-align: center; }
+  .undo {
+    width: 28px; height: 28px; border-radius: 50%; justify-self: end;
+    border: 1.5px solid #b9c6dc; background: #fff; color: #5d7194; cursor: pointer;
+  }
+  .grid { display: grid; gap: 12px; margin-bottom: 12px; }
+  .g2 { grid-template-columns: 1.35fr .9fr; }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g2even { grid-template-columns: 1fr 1fr; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 10px 12px 12px;
+    min-height: 92px;
+  }
+  .card h2, .section-title {
+    margin: 0;
+    text-align: center;
+    color: var(--title);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .kpi {
+    text-align: center;
+    color: var(--kpi);
+    font-size: 34px;
+    font-weight: 650;
+    padding: 28px 0 18px;
+    letter-spacing: -.03em;
+  }
+  .kpi.green { color: var(--green); }
+  .kpi.blank { min-height: 78px; }
+  .tip { position: relative; }
+  .tipbox {
+    display: none;
+    position: absolute;
+    right: 8px;
+    top: 42%;
+    width: 280px;
+    background: #fff;
+    border: 1px solid #d5dce8;
+    box-shadow: 0 8px 22px rgba(20, 40, 80, .12);
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: left;
+    color: #333;
+    z-index: 5;
+  }
+  .tip:hover .tipbox, .tip:focus-within .tipbox { display: block; }
+  .chart-card { min-height: 280px; }
+  .chart { width: 100%; height: auto; display: block; }
+  .axis-note { text-align: center; color: #60708a; font-size: 12px; margin-top: 2px; }
+  .vchart { display: flex; align-items: flex-end; justify-content: space-around; gap: 18px; height: 230px; padding: 8px 8px 0; }
+  .vcol { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 0; }
+  .vbar {
+    width: min(88px, 70%);
+    background: var(--gold);
+    border-radius: 2px 2px 0 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    color: #1d2433;
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 2px;
+    position: relative;
+  }
+  .vbar span { position: absolute; top: -18px; white-space: nowrap; }
+  .stack {
+    width: min(92px, 72%);
+    display: flex;
+    flex-direction: column-reverse;
+    border-radius: 2px 2px 0 0;
+    overflow: hidden;
+  }
+  .seg { display: flex; align-items: center; justify-content: center; color: #1d2433; font-size: 12px; font-weight: 700; min-height: 16px; }
+  .vlbl { margin-top: 6px; font-size: 12px; text-align: center; color: #445068; }
+  .series { margin-top: 8px; }
+  .srow, .shead, .axis {
+    display: grid;
+    grid-template-columns: minmax(120px, 1.35fr) 42px 96px minmax(80px, 1.6fr) 42px;
+    gap: 8px;
+    align-items: center;
+    font-size: 12.5px;
+  }
+  .shead { color: var(--title); font-weight: 700; margin-bottom: 4px; }
+  .srow > div:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track { height: 18px; background: #f3f6fb; border-radius: 2px; }
+  .fill { height: 100%; border-radius: 2px; }
+  .pct { text-align: right; font-weight: 650; }
+  .axis { color: #7b879c; font-size: 11px; margin-top: 4px; }
+  .axis-scale { grid-column: 4; display: flex; justify-content: space-between; }
+  .donut-wrap { display: grid; grid-template-columns: 180px 1fr; gap: 8px; align-items: center; min-height: 210px; }
+  .donut-key { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .table-wrap { overflow: auto; max-height: 340px; border-top: 1px solid var(--line); }
+  .sheet-handle {
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0 8px;
+  }
+  .sheet-handle h2 { margin: 0; }
+  .grip { width: 48px; height: 5px; border-radius: 99px; background: #c5d0e0; }
+  .sheet-handle:hover .grip, .sheet-handle:focus-visible .grip { background: #7f93b0; }
+  .sheet-handle:focus-visible { outline: 2px solid var(--title); outline-offset: 2px; }
+  .sheet.raised {
+    position: fixed;
+    bottom: 8px;
+    z-index: 25;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 -14px 36px rgba(20, 40, 80, .18);
+  }
+  .sheet.raised .table-wrap { flex: 1; min-height: 0; max-height: none; }
+  .sheet.raised .foot { flex: none; margin-top: 6px; }
+  table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12.5px; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid #e7edf5; text-align: center; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #fff; color: var(--title); font-weight: 700; cursor: pointer; z-index: 1; }
+  td.hi { background: #d7f4f1; font-weight: 700; }
+  td.empty { text-align: center; color: var(--muted); padding: 18px; }
+  .mini td, .mini th { font-size: 12px; }
+  .foot { margin-top: 8px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 1100px) {
+    .layout, .g2, .g3, .g2even, .donut-wrap { grid-template-columns: 1fr; }
+    .report-head { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="crumb">Supply Chain Observability Reporting · Content Delivery · Domino Dashboard V2</div>
+  <div class="proto">Prototype</div>
+</header>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+<main class="stage" id="stage"></main>
+<script>
+const TABS = [
+  { id: "kpi", label: "Domino KPI Dashboard", title: "Domino KPI Dashboard" },
+  { id: "video", label: "Domino Ready Video Assets Dashboard", title: "Domino Ready Video Assets Report" },
+  { id: "components", label: "Domino Ready Components", title: "Domino Ready Components Report" },
+  { id: "deliveries", label: "Domino Ready deliveries", title: "Domino Ready Deliveries Report" },
+  { id: "errors", label: "Domino Ready Rejections/Errors", title: "Domino Ready Rejections/Errors Report" },
+  { id: "keystone", label: "Keystone to Domino Ready", title: "Keystone to Domino Ready Report" },
+  { id: "replacements", label: "Domino Ready Replacements", title: "Domino Ready Replacements Report" }
+];
+
+const SERIES = [
+  { title: "A Christmas Story", season: "Null", region: "linear_latam", pct: 100, color: "#6fbf62" },
+  { title: "A Knight of the Seven Kingdoms", season: "1", region: "linear_emea", pct: 100, color: "#6fbf62" },
+  { title: "Batwheels", season: "3", region: "linear_emea", pct: 86, color: "#4d78d0" },
+  { title: "Batwheels", season: "3", region: "linear_latam", pct: 86, color: "#4d78d0" },
+  { title: "House of the Dragon", season: "2", region: "linear_emea", pct: 67, color: "#f0a04a" }
+];
+
+const VENDORS = ["HBO CA", "HBO EMEA"];
+const REGIONS = ["linear_emea", "linear_latam"];
+const PARTNERS = ["CE ICS", "Clear ICS", "TMC ICS"];
+const READY = ["pass", "fail"];
+const STATUSES = ["Completed", "Error", "Failure", "Hold", "Processing"];
+const REPL_STATUS = ["Accepted", "Carted", "No Replacement", "Rejected"];
+const REPL_AVAIL = ["Null", "Component replacement", "Full package replacement"];
+
+const VENDOR_COLOR = { "HBO CA": "#e2b422", "HBO EMEA": "#ef8d2a" };
+const PARTNER_COLOR = { "CE ICS": "#4f78c8", "Clear ICS": "#ef8d2a", "TMC ICS": "#e15d5d" };
+const STATUS_COLOR = { Completed: "#3cb54a", Error: "#e15d5d", Failure: "#ef8d2a", Hold: "#f0d34a", Processing: "#4f78c8" };
+const REPL_COLOR = { Accepted: "#3aa8a4", Carted: "#7dbb4a", "No Replacement": "#f0d34a", Rejected: "#e15d5d" };
+
+const LINES = {
+  video: [["May 17, 2026", 2], ["Aug 2, 2026", 2], ["Aug 16, 2026", 1], ["Aug 23, 2026", 1], ["Aug 30, 2026", 1], ["Sep 27, 2026", 3], ["Oct 11, 2026", 1], ["Oct 25, 2026", 1]],
+  delivery: [["May 24, 2026", 6], ["May 31, 2026", 2], ["Jun 7, 2026", 7], ["Jun 14, 2026", 3], ["Jun 21, 2026", 4], ["Jun 28, 2026", 9], ["Jul 5, 2026", 2], ["Jul 12, 2026", 4], ["Jul 19, 2026", 5], ["Jul 26, 2026", 1], ["Aug 2, 2026", 2], ["Aug 9, 2026", 5], ["Aug 16, 2026", 8], ["Aug 23, 2026", 4], ["Aug 30, 2026", 6], ["Sep 6, 2026", 6], ["Sep 13, 2026", 8], ["Sep 20, 2026", 3], ["Sep 27, 2026", 1], ["Oct 4, 2026", 9], ["Oct 11, 2026", 3], ["Oct 18, 2026", 2], ["Nov 1, 2026", 1]],
+  error: [["May 24, 2026", 1], ["Jul 5, 2026", 3], ["Jul 12, 2026", 1], ["Jul 19, 2026", 1], ["Jul 26, 2026", 2], ["Aug 2, 2026", 19], ["Aug 9, 2026", 1], ["Aug 16, 2026", 1], ["Aug 23, 2026", 3], ["Aug 30, 2026", 8], ["Sep 6, 2026", 1], ["Sep 13, 2026", 8], ["Sep 20, 2026", 4], ["Sep 27, 2026", 2], ["Oct 4, 2026", 2], ["Oct 11, 2026", 4], ["Oct 18, 2026", 0], ["Nov 8, 2026", 0], ["Nov 15, 2026", 0]],
+  keystone: [["Apr 19, 2026", 8], ["May 3, 2026", 12], ["May 17, 2026", 38], ["May 31, 2026", 28], ["Jun 14, 2026", 48], ["Jun 28, 2026", 62], ["Jul 12, 2026", 44], ["Jul 26, 2026", 30], ["Aug 9, 2026", 22], ["Aug 23, 2026", 18], ["Sep 6, 2026", 36], ["Sep 13, 2026", 128], ["Sep 20, 2026", 102], ["Sep 27, 2026", 118], ["Oct 11, 2026", 34], ["Oct 25, 2026", 16], ["Nov 8, 2026", 12]],
+  replacement: [["May 17, 2026", 1], ["May 24, 2026", 4], ["May 31, 2026", 2], ["Jun 7, 2026", 4], ["Jun 14, 2026", 2], ["Jun 21, 2026", 2], ["Jun 28, 2026", 5], ["Jul 5, 2026", 2], ["Jul 19, 2026", 3], ["Jul 26, 2026", 1], ["Aug 2, 2026", 1], ["Aug 9, 2026", 2], ["Aug 16, 2026", 2], ["Aug 23, 2026", 5], ["Aug 30, 2026", 12], ["Sep 6, 2026", 4], ["Sep 13, 2026", 9], ["Sep 20, 2026", 5], ["Sep 27, 2026", 7], ["Oct 11, 2026", 5], ["Oct 18, 2026", 4], ["Nov 1, 2026", 3]]
+};
+
+const STAMP_DATES = ["2026-05-17", "2026-05-17", "2026-08-02", "2026-08-02", "2026-08-16", "2026-08-23", "2026-08-30", "2026-09-27", "2026-09-27", "2026-09-27", "2026-10-11", "2026-10-25"];
+
+const DEFAULTS = {
+  video: { from: "2026-03-25", to: "2026-11-06", ready: "all", pick: {} },
+  components: { from: "2025-08-01", to: "2026-11-30", ready: "pass", pick: {} },
+  deliveries: { from: "2026-05-21", to: "2026-11-16", ready: "pass", pick: { vendor: ["HBO CA"] } },
+  errors: { from: "2026-05-21", to: "2026-11-16", ready: "pass", pick: { vendor: ["HBO CA"] } },
+  keystone: { from: "2026-02-03", to: "2026-11-17", ready: "pass", pick: {} },
+  replacements: { from: "2026-05-19", to: "2026-11-10", ready: "pass", pick: { vendor: ["HBO CA"] } }
+};
+
+function clone(v) { return JSON.parse(JSON.stringify(v)); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function num(n) { return Number(n || 0).toLocaleString("en-US"); }
+function hrs(n, d) { return (Math.round(n * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d) + " hrs"; }
+function uid(i) {
+  const h = (n, len) => (n >>> 0).toString(16).padStart(len, "0").slice(-len);
+  return h(0xa1000000 + i * 17, 8) + "-" + h(0xb200 + i, 4) + "-4c94-b711-" + h(0xc3000000 + i * 13, 12);
+}
+function dateSpread(i, total, start, end) {
+  const a = Date.parse(start + "T00:00:00Z");
+  const b = Date.parse(end + "T00:00:00Z");
+  const t = a + ((b - a) * (i + 0.5)) / total;
+  return new Date(t).toISOString().slice(0, 10);
+}
+function fmtDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  return Number(m) + "/" + Number(d) + "/" + y;
+}
+function fmtWhen(iso, clock) { return iso ? fmtDate(iso) + (clock ? " " + clock : "") : ""; }
+
+function build() {
+  const high = (16605 - 67 * 8 - 2 * 16.4 - 20.95) / 111;
+  const assets = [];
+  for (let i = 0; i < 226; i++) {
+    const series = SERIES[i % 5];
+    let duration = 1.64;
+    let vendor = "HBO EMEA";
+    if (i >= 45 && i <= 111) { duration = 8; vendor = "HBO CA"; }
+    if (i >= 112 && i <= 113) { duration = 16.4; vendor = "HBO CA"; }
+    if (i >= 114) { duration = i === 114 ? 20.95 : high; vendor = "HBO CA"; }
+    const received = i < 45 ? dateSpread(i, 45, "2026-02-03", "2026-04-30")
+      : i < 114 ? dateSpread(i - 45, 69, "2026-05-01", "2026-08-15")
+      : dateSpread(i - 114, 112, "2026-08-16", "2026-11-16");
+    assets.push({
+      id: i,
+      editId: uid(i),
+      cutId: uid(1000 + i).slice(0, 18),
+      vendor,
+      region: series.region,
+      series: series.title,
+      season: series.season,
+      episode: series.title,
+      episodeNum: String((i % 8) + 1),
+      scrid: String(14000000 + i),
+      metaId: "SA_FNERTS" + String(1000 + i),
+      mascotId: uid(5000 + i),
+      sid: (1000 + (i % 900)) + (i % 2 ? "L" : "P"),
+      packageType: i < 88 ? "Full" : i < 117 ? "Component" : "",
+      packageCount: i < 78 ? 7 : 6,
+      acqPackageStatus: "PackageCreated",
+      workType: "MMC",
+      qcStatus: "PASS",
+      qcDetail: i % 2 ? "Passed Media Validation" : "Passed ManualQC",
+      received,
+      receivedClock: "8:11:49 PM",
+      registeredClock: "8:58:04 PM",
+      ready: "pass",
+      durationHrs: duration,
+      stamp: "",
+      partner: PARTNERS[i % 3],
+      partnerStatus: "Completed",
+      partnerDetail: "Ingestion Completed",
+      pin: 0
+    });
+  }
+  const hero = assets[0];
+  Object.assign(hero, {
+    editId: "22a0b889-7d39-4c94-b711-202b0f42aa76",
+    cutId: "960d-05f6c25569c1",
+    region: "linear_latam",
+    series: "Teen Titans Go!",
+    season: "8",
+    episode: "Azarath, Metrion Bookstore",
+    episodeNum: "26",
+    scrid: "14306182",
+    metaId: "Null",
+    mascotId: "e6b6d25a-253a-407c-aec3-27f9d51d4e16",
+    sid: "1068L",
+    packageType: "Full",
+    qcDetail: "Passed ManualQC",
+    received: "2026-05-19",
+    pin: 1,
+    extraRegion: { region: "linear_emea", qcDetail: "Passed Media Validation", qcStatus: "PASS" }
+  });
+  const stories = [
+    { series: "FMAW Meets TNT", season: "1", episode: "Null", episodeNum: "1", region: "linear_latam", qcDetail: "Passed ManualQC" },
+    { series: "A Christmas Story", season: "Null", episode: "A Christmas Story", episodeNum: "0", region: "linear_latam", qcDetail: "Passed ManualQC" },
+    { series: "A Christmas Story", season: "Null", episode: "A Christmas Story", episodeNum: "1", region: "linear_emea", qcDetail: "Passed Media Validation" },
+    { series: "FMAW Meets TNT", season: "1", episode: "Null", episodeNum: "Null", region: "linear_latam", qcDetail: "Passed ManualQC" }
+  ];
+  stories.forEach((s, n) => Object.assign(assets[n + 1], s, { pin: 1 }));
+  STAMP_DATES.forEach((stamp, n) => { assets[n].stamp = stamp; });
+
+  const dragon = assets[114];
+  Object.assign(dragon, {
+    editId: "44f4edab-a75b-41d7-8cd8-d3302e4b99c1",
+    cutId: "741a082d-94e4-49f3-8eb8-84f45bad65c5",
+    vendor: "HBO CA",
+    region: "linear_emea",
+    series: "House of the Dragon",
+    season: "2",
+    episode: "A Son for a Son",
+    episodeNum: "1",
+    scrid: "19604679",
+    metaId: "SA_FNERTS0086",
+    mascotId: "78a91c7f-db44-49fc-9302-4a4f4e2653",
+    sid: "181P",
+    packageType: "Component",
+    qcStatus: "FAIL",
+    qcDetail: "Failed Media Validation",
+    received: "2026-11-16",
+    receivedClock: "8:51:45 PM",
+    registeredClock: "9:02:01 PM",
+    passportDisplay: "7/21/2026 9:49:01 PM",
+    partner: "Clear ICS",
+    partnerStatus: "Completed",
+    partnerDetail: "Ingestion Completed",
+    pinKeystone: 2,
+    deltaClock: "0:00:10:17"
+  });
+
+  const fails = [];
+  for (let i = 0; i < 18; i++) {
+    const series = SERIES[i % 5];
+    fails.push({
+      id: 1000 + i,
+      editId: uid(8000 + i),
+      cutId: uid(9000 + i).slice(0, 18),
+      vendor: i < 8 ? "HBO EMEA" : "HBO CA",
+      region: series.region,
+      series: series.title,
+      season: series.season,
+      episode: series.title,
+      episodeNum: String(i + 1),
+      scrid: String(18000000 + i),
+      metaId: "SA_FNERTS" + String(8000 + i),
+      mascotId: uid(7000 + i),
+      sid: (2000 + i) + "L",
+      packageType: i % 2 ? "Component" : "Full",
+      packageCount: 2,
+      acqPackageStatus: "PackageCreated",
+      workType: "MMC",
+      qcStatus: "FAIL",
+      qcDetail: "Failed Media Validation",
+      received: dateSpread(i, 18, "2026-03-01", "2026-10-01"),
+      receivedClock: "4:12:00 PM",
+      registeredClock: "6:40:00 PM",
+      ready: "fail",
+      durationHrs: 6,
+      stamp: i < 3 ? ["2026-06-14", "2026-07-12", "2026-09-06"][i] : "",
+      partner: PARTNERS[i % 3],
+      partnerStatus: "Failure",
+      partnerDetail: "Content passport not found",
+      pin: 0
+    });
+  }
+
+  const plan = [
+    ["CE ICS", "Completed", "Ingestion Completed", 3],
+    ["CE ICS", "Hold", "On Hold", 5],
+    ["CE ICS", "Error", "Error", 3],
+    ["Clear ICS", "Completed", "Ingestion Completed", 4],
+    ["Clear ICS", "Hold", "On Hold", 4],
+    ["Clear ICS", "Failure", "Content passport not found", 2],
+    ["Clear ICS", "Error", "Error", 16],
+    ["TMC ICS", "Completed", "Ingestion Completed", 2],
+    ["TMC ICS", "Hold", "On Hold", 5],
+    ["TMC ICS", "Processing", "Processing", 2]
+  ];
+  const deliveries = [];
+  plan.forEach(([partner, status, detail, count]) => {
+    for (let n = 0; n < count; n++) {
+      const asset = assets[45 + (deliveries.length % 32)];
+      deliveries.push({
+        vendor: "HBO CA",
+        partner, status, detail,
+        region: deliveries.length % 2 ? "linear_latam" : "linear_emea",
+        ready: "pass",
+        ack: dateSpread(deliveries.length, 46, "2026-05-21", "2026-11-01"),
+        stamp: asset.stamp || dateSpread(deliveries.length, 46, "2026-05-22", "2026-10-20"),
+        stampDisplay: fmtWhen(asset.stamp || dateSpread(deliveries.length, 46, "2026-05-22", "2026-10-20"), ["9:48:57 PM", "9:00:59 PM", "4:07:00 PM", "3:44:00 AM", "3:22:57 PM", "1:15:02 PM"][deliveries.length % 6]),
+        editId: asset.editId,
+        series: asset.series,
+        assetId: asset.id,
+        passportStamps: 1,
+        pinDelivery: 0,
+        pinError: 0
+      });
+    }
+  });
+  Object.assign(deliveries[0], {
+    editId: "0a5a0d10-8b4d-4064-814f-f1e778a8763",
+    ack: "2026-06-18",
+    stampDisplay: "5/28/2026 9:48:57 PM",
+    region: "linear_emea",
+    pinDelivery: 2
+  });
+  Object.assign(deliveries[3], { ack: "2026-06-18", stampDisplay: "5/28/2026 9:00:59 PM", pinDelivery: 1 });
+  Object.assign(deliveries[8], { ack: "2026-07-09", pinDelivery: 1, region: "linear_emea" });
+  Object.assign(deliveries[9], { ack: "2026-10-16", pinDelivery: 1 });
+  const failure = deliveries.find(d => d.status === "Failure");
+  Object.assign(failure, { ack: "2026-06-12", region: "linear_latam", pinError: 2, editId: "0a5a0d10-8b4d-4064-814f-f1e778a8763" });
+  const hold = deliveries.find(d => d.status === "Hold");
+  Object.assign(hold, { ack: "2026-06-26", pinError: 1, detail: "On Hold" });
+
+  const emeaDeliveries = [0, 1, 2, 3, 4, 5].map(n => ({
+    vendor: "HBO EMEA",
+    partner: PARTNERS[n % 3],
+    status: n % 2 ? "Completed" : "Hold",
+    detail: n % 2 ? "Ingestion Completed" : "On Hold",
+    region: n % 2 ? "linear_emea" : "linear_latam",
+    ready: "pass",
+    ack: dateSpread(n, 6, "2026-06-01", "2026-09-01"),
+    stamp: "2026-06-01",
+    stampDisplay: "6/1/2026 1:00:00 PM",
+    editId: uid(300 + n),
+    series: "Batwheels",
+    assetId: n,
+    passportStamps: 1,
+    pinDelivery: 0,
+    pinError: 0
+  }));
+
+  const replacements = [];
+  const replPlan = [["Accepted", 50], ["No Replacement", 15], ["Rejected", 16]];
+  replPlan.forEach(([status, count]) => {
+    for (let n = 0; n < count; n++) {
+      const asset = assets[80 + (replacements.length % 32)];
+      replacements.push({
+        vendor: "HBO CA",
+        partner: PARTNERS[replacements.length % 3],
+        status,
+        ready: "pass",
+        region: replacements.length % 2 ? "linear_latam" : "linear_emea",
+        replAvail: REPL_AVAIL[replacements.length % 3],
+        available: dateSpread(replacements.length, 81, "2026-05-19", "2026-11-01"),
+        assetId: asset.id,
+        scrid: asset.scrid,
+        metaId: asset.metaId,
+        packageType: asset.packageType || "Full",
+        series: asset.series,
+        season: asset.season,
+        episode: asset.episode,
+        episodeNum: asset.episodeNum,
+        acqPackageStatus: "PackageCreated",
+        workType: "MMC",
+        editId: asset.editId,
+        cutId: asset.cutId,
+        mascotId: asset.mascotId,
+        receivedDisplay: fmtWhen(asset.received, "12:51:55 AM"),
+        registeredDisplay: fmtWhen(asset.received, "9:49:33 PM"),
+        fulfillment: replacements.length % 5 === 0 ? "Null" : REPL_AVAIL[replacements.length % 3],
+        isRepl: "Y",
+        replCount: [18, 24, 36, 6][replacements.length % 4],
+        deltaClock: "0:20:57:37",
+        which: ["3rd 1st", "2nd", "4th", "1st"][replacements.length % 4],
+        pin: 0,
+        inKpi: true
+      });
+    }
+  });
+  Object.assign(replacements[0], {
+    scrid: "19604679",
+    metaId: "SA_FNERTS0086",
+    packageType: "Full",
+    series: "House of the Dragon",
+    season: "2",
+    episode: "A Son for a Son",
+    episodeNum: "1",
+    editId: "44f4edab-a75b-41d7-8cd8-d3302e4b99c1",
+    cutId: "741a082d-94e4-49f3-8eb8-84f45bad65c5",
+    mascotId: "78a91c7f-db44-49fc-9302-4a4f4e2653",
+    receivedDisplay: "7/21/2026 12:51:55 AM",
+    registeredDisplay: "7/21/2026 9:49:33 PM",
+    fulfillment: "Null",
+    replCount: 18,
+    which: "3rd 1st",
+    region: "linear_emea",
+    available: "2026-07-21",
+    pin: 2
+  });
+  for (let n = 0; n < 4; n++) {
+    replacements.push(Object.assign({}, replacements[0], {
+      vendor: "HBO EMEA",
+      status: "Carted",
+      replAvail: "Component replacement",
+      available: dateSpread(n, 4, "2026-06-01", "2026-08-01"),
+      inKpi: false,
+      pin: 0,
+      assetId: 900 + n
+    }));
+  }
+
+  return { assets, fails, deliveries: deliveries.concat(emeaDeliveries), replacements };
+}
+
+function audit(d) {
+  const errors = [];
+  if (d.assets.length !== 226) errors.push("assets " + d.assets.length);
+  const pkgs = d.assets.reduce((s, a) => s + a.packageCount, 0);
+  if (pkgs !== 1434) errors.push("pkgs " + pkgs);
+  const full = d.assets.filter(a => a.packageType === "Full").length;
+  const comp = d.assets.filter(a => a.packageType === "Component").length;
+  if (full !== 88 || comp !== 29) errors.push("types " + full + "/" + comp);
+  const stamps = d.assets.filter(a => a.stamp).length;
+  const failStamps = d.fails.filter(a => a.stamp).length;
+  if (stamps !== 12 || failStamps !== 3) errors.push("stamps " + stamps + "/" + failStamps);
+  const core = d.deliveries.filter(x => x.vendor === "HBO CA");
+  if (core.length !== 46) errors.push("deliveries " + core.length);
+  const pc = {};
+  core.forEach(x => { pc[x.partner] = (pc[x.partner] || 0) + 1; });
+  if (pc["CE ICS"] !== 11 || pc["Clear ICS"] !== 26 || pc["TMC ICS"] !== 9) errors.push("partners " + JSON.stringify(pc));
+  if (new Set(core.map(x => x.assetId)).size !== 32) errors.push("delivered assets");
+  const hours = d.assets.reduce((s, a) => s + a.durationHrs, 0) / 226;
+  if (Math.abs(hours - 73.8) > 0.02) errors.push("mean " + hours);
+  const sorted = d.assets.map(a => a.durationHrs).slice().sort((a, b) => a - b);
+  const med = (sorted[112] + sorted[113]) / 2;
+  if (Math.abs(med - 16.4) > 0.02) errors.push("median " + med);
+  const emea = d.assets.filter(a => a.vendor === "HBO EMEA");
+  const em = emea.reduce((s, a) => s + a.durationHrs, 0) / emea.length;
+  if (Math.abs(em - 1.64) > 0.02) errors.push("emea " + em);
+  const caRepl = d.replacements.filter(r => r.vendor === "HBO CA");
+  const rs = {};
+  caRepl.forEach(r => { rs[r.status] = (rs[r.status] || 0) + 1; });
+  if (rs.Accepted !== 50 || rs["No Replacement"] !== 15 || rs.Rejected !== 16) errors.push("repl " + JSON.stringify(rs));
+  if (new Set(caRepl.filter(r => r.inKpi).map(r => r.assetId)).size !== 32) errors.push("repl assets");
+  return errors;
+}
+
+const DATA = build();
+const state = { tab: "kpi", sort: {}, filters: clone(DEFAULTS) };
+
+function sameSet(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  if (a.length !== b.length) return false;
+  const sb = b.slice().sort();
+  return a.slice().sort().every((v, i) => v === sb[i]);
+}
+function isPristine(tab) {
+  const f = state.filters[tab];
+  const d = DEFAULTS[tab];
+  if (!f || f.from !== d.from || f.to !== d.to || f.ready !== d.ready) return false;
+  const keys = new Set([...Object.keys(d.pick || {}), ...Object.keys(f.pick || {})]);
+  for (const k of keys) if (!sameSet(f.pick[k], d.pick[k])) return false;
+  return true;
+}
+function inDate(value, from, to) { return !!value && value >= from && value <= to; }
+function matchPick(value, selected) { return !selected || selected.includes(String(value ?? "")); }
+function matchReady(row, ready) { return !ready || ready === "all" || row.ready === ready; }
+function regionOk(row, selected) {
+  if (!selected) return true;
+  if (selected.includes(row.region)) return true;
+  return !!(row.extraRegion && selected.includes(row.extraRegion.region));
+}
+
+function population(tab) {
+  const f = state.filters[tab];
+  const all = DATA.assets.concat(DATA.fails);
+  return all.filter(a => {
+    if (!matchReady(a, f.ready)) return false;
+    if (!inDate(a.received, f.from, f.to)) return false;
+    if (!regionOk(a, f.pick.region)) return false;
+    if (!matchPick(a.vendor, f.pick.vendor)) return false;
+    if (!matchPick(a.editId, f.pick.editId)) return false;
+    if (!matchPick(a.metaId, f.pick.metaId)) return false;
+    if (!matchPick(a.mascotId, f.pick.mascotId)) return false;
+    if (!matchPick(a.series, f.pick.series)) return false;
+    if (!matchPick(a.episode, f.pick.episode)) return false;
+    if (!matchPick(a.partner, f.pick.partner)) return false;
+    return true;
+  });
+}
+function videoPop() {
+  const f = state.filters.video;
+  return DATA.assets.concat(DATA.fails).filter(a => a.stamp && inDate(a.stamp, f.from, f.to) && regionOk(a, f.pick.region) && matchPick(a.vendor, f.pick.vendor) && matchPick(a.editId, f.pick.editId));
+}
+function deliveryPop(tab) {
+  const f = state.filters[tab];
+  return DATA.deliveries.filter(d => inDate(d.ack, f.from, f.to) && matchReady(d, f.ready) && matchPick(d.vendor, f.pick.vendor) && matchPick(d.partner, f.pick.partner) && matchPick(d.region, f.pick.region) && matchPick(d.status, f.pick.status));
+}
+function replPop() {
+  const f = state.filters.replacements;
+  return DATA.replacements.filter(r => inDate(r.available, f.from, f.to) && matchReady(r, f.ready) && matchPick(r.vendor, f.pick.vendor) && matchPick(r.region, f.pick.region) && matchPick(r.partner || "Clear ICS", f.pick.partner) && matchPick(r.replAvail, f.pick.replAvail) && matchPick(r.status, f.pick.replStatus));
+}
+
+function lineChart(points, aria) {
+  if (!points.length) return `<div class="axis-note">No marks in the current filter.</div>`;
+  const w = 680, h = 248, l = 40, r = 12, t = 22, b = 58;
+  const max = Math.max(1, ...points.map(p => p[1]));
+  const iw = w - l - r, ih = h - t - b;
+  const x = i => l + (points.length === 1 ? iw / 2 : (i * iw) / (points.length - 1));
+  const y = v => t + ih - (v / max) * ih;
+  const d = points.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + "," + y(p[1]).toFixed(1)).join(" ");
+  const grid = [0, 0.5, 1].map(g => `<line x1="${l}" x2="${w - r}" y1="${y(max * g)}" y2="${y(max * g)}" stroke="#e6edf6"/>`).join("");
+  const dots = points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[1])}" r="3.2" fill="#3d6eae"/><text x="${x(i)}" y="${y(p[1]) - 7}" text-anchor="middle" font-size="10" fill="#31445f">${p[1]}</text>`).join("");
+  const labels = points.map((p, i) => `<text x="${x(i)}" y="${h - 28}" text-anchor="end" font-size="10" fill="#60708a" transform="rotate(-40 ${x(i)} ${h - 28})">${esc(p[0].replace(", 2026", ""))}</text>`).join("");
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(aria)}">${grid}<path d="${d}" fill="none" stroke="#3d6eae" stroke-width="2.4"/>${dots}${labels}</svg>`;
+}
+function vBars(groups, aria) {
+  const max = Math.max(1, ...groups.map(g => g.value));
+  return `<div class="vchart" role="img" aria-label="${esc(aria)}">${groups.map(g => {
+    const h = Math.max(2, g.value / max * 180);
+    return `<div class="vcol"><div class="vbar" style="height:${h}px;background:${g.color}"><span>${esc(g.label || g.value)}</span></div><div class="vlbl">${esc(g.name)}</div></div>`;
+  }).join("")}</div>`;
+}
+function stacks(groups, aria) {
+  const totals = groups.map(g => g.parts.reduce((s, p) => s + p.value, 0));
+  const max = Math.max(1, ...totals);
+  return `<div class="vchart" role="img" aria-label="${esc(aria)}">${groups.map(g => {
+    const total = g.parts.reduce((s, p) => s + p.value, 0) || 1;
+    const h = Math.max(8, (g.parts.reduce((s, p) => s + p.value, 0) / max) * 190);
+    return `<div class="vcol"><div class="stack" style="height:${h}px">${g.parts.map(p => `<div class="seg" style="height:${p.value / total * 100}%;background:${p.color}">${p.value}</div>`).join("")}</div><div class="vlbl">${esc(g.name)}</div></div>`;
+  }).join("")}</div>`;
+}
+function donut(parts, center) {
+  const total = parts.reduce((s, p) => s + p.value, 0) || 1;
+  let angle = 0;
+  const slices = parts.map(p => {
+    const sweep = p.value / total * 360;
+    const path = slicePath(90, 90, 34, 62, angle, angle + sweep - 0.01);
+    angle += sweep;
+    return `<path d="${path}" fill="${p.color}"></path>`;
+  }).join("");
+  const key = parts.map(p => `<div><i class="swatch" style="background:${p.color}"></i>${esc(p.name)} <b>${num(p.value)}</b></div>`).join("");
+  return `<div class="donut-wrap"><svg viewBox="0 0 180 180" class="chart" role="img" aria-label="Received packages by package type">${slices}<text x="90" y="98" text-anchor="middle" font-size="28" font-weight="700" fill="#24324a">${num(center)}</text></svg><div class="donut-key">${key}</div></div>`;
+}
+function slicePath(cx, cy, r0, r1, a0, a1) {
+  const pt = (r, a) => {
+    const rad = (a - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  };
+  const [x0, y0] = pt(r1, a0);
+  const [x1, y1] = pt(r1, a1);
+  const [x2, y2] = pt(r0, a1);
+  const [x3, y3] = pt(r0, a0);
+  const large = (a1 - a0) > 180 ? 1 : 0;
+  return `M ${x0} ${y0} A ${r1} ${r1} 0 ${large} 1 ${x1} ${y1} L ${x2} ${y2} A ${r0} ${r0} 0 ${large} 0 ${x3} ${y3} Z`;
+}
+function seriesChart(rows) {
+  const seen = new Set();
+  const bars = [];
+  rows.forEach(a => {
+    const match = SERIES.find(s => s.title === a.series && s.season === a.season && s.region === a.region);
+    if (!match) return;
+    const key = match.title + "|" + match.season + "|" + match.region;
+    if (seen.has(key)) return;
+    seen.add(key);
+    bars.push(match);
+  });
+  const order = SERIES.map(s => s.title + "|" + s.season + "|" + s.region);
+  bars.sort((a, b) => order.indexOf(a.title + "|" + a.season + "|" + a.region) - order.indexOf(b.title + "|" + b.season + "|" + b.region));
+  if (!bars.length) return `<div class="axis-note">No series in the current filter.</div>`;
+  const body = bars.map(s => `<div class="srow"><div>${esc(s.title)}</div><div>${esc(s.season)}</div><div>${esc(s.region)}</div><div class="track"><div class="fill" style="width:${s.pct}%;background:${s.color}"></div></div><div class="pct">${s.pct}%</div></div>`).join("");
+  return `<div class="series"><div class="shead"><span>Series Title</span><span>#Season</span><span>Region</span><span></span><span></span></div>${body}<div class="axis"><span class="axis-scale"><span>0%</span><span>20%</span><span>40%</span><span>60%</span><span>80%</span><span>100%</span></span></div><div class="axis-note">Series Completion %</div></div>`;
+}
+
+function table(columns, rows, sortKey) {
+  const sorted = rows.slice();
+  const sort = state.sort[sortKey];
+  if (sort) {
+    sorted.sort((a, b) => {
+      const av = a[sort.key] ?? "";
+      const bv = b[sort.key] ?? "";
+      const an = Number(av), bn = Number(bv);
+      const c = (!Number.isNaN(an) && !Number.isNaN(bn) && av !== "" && bv !== "") ? an - bn : String(av).localeCompare(String(bv));
+      return sort.dir === "asc" ? c : -c;
+    });
+  } else {
+    sorted.sort((a, b) => (b.pin || 0) - (a.pin || 0));
+  }
+  const head = columns.map(c => `<th data-sort="${esc(c.key)}" data-tab="${esc(sortKey)}">${esc(c.label)}</th>`).join("");
+  const body = sorted.length ? sorted.map(r => `<tr>${columns.map(c => `<td class="${c.hi ? "hi" : ""}">${esc(r[c.key] ?? "")}</td>`).join("")}</tr>`).join("") : `<tr><td class="empty" colspan="${columns.length}">No rows match these filters.</td></tr>`;
+  return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><div class="foot">${num(sorted.length)} row${sorted.length === 1 ? "" : "s"}</div>`;
+}
+function detailSheet(title, inner) {
+  return `<section class="card sheet" data-sheet><div class="sheet-handle" role="separator" aria-orientation="horizontal" aria-label="Drag up to expand ${esc(title)}" tabindex="0" title="Drag up to see more rows"><span class="grip" aria-hidden="true"></span><h2>${esc(title)}</h2></div>${inner}</section>`;
+}
+
+function weekPoints(rows, dateKey) {
+  const buckets = new Map();
+  rows.forEach(r => {
+    const label = weekName(r[dateKey]);
+    buckets.set(label, (buckets.get(label) || 0) + 1);
+  });
+  return [...buckets.entries()].sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]));
+}
+function weekName(iso) {
+  const d = new Date(iso + "T00:00:00Z");
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day);
+  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear();
+}
+function groupCount(rows, key) {
+  const m = new Map();
+  rows.forEach(r => m.set(r[key], (m.get(r[key]) || 0) + 1));
+  return m;
+}
+
+function brand() {
+  return `<div class="brand"><div class="brand-mark">WB</div><div class="brand-text">WARNER BROS.<br>DISCOVERY</div></div>`;
+}
+function head(title, tab) {
+  const reset = tab ? `<button class="undo" type="button" data-reset="${tab}" title="Reset filters" aria-label="Reset filters">↺</button>` : "";
+  return `<div class="report-head">${brand()}<h1>${esc(title)}</h1>${reset}</div>`;
+}
+function card(title, value, cls) {
+  return `<section class="card"><h2>${esc(title)}</h2><div class="kpi ${cls || ""}">${value}</div></section>`;
+}
+function legend(items) {
+  return `<div class="legend">${items.map(i => `<span><i style="background:${i.color}"></i>${esc(i.label)}</span>`).join("")}</div>`;
+}
+
+function optionsFor(tab) {
+  const pool = DATA.assets.concat(DATA.fails);
+  const uniq = key => [...new Set(pool.map(a => a[key]).filter(v => v !== undefined && v !== ""))];
+  if (tab === "video") return { region: REGIONS, vendor: VENDORS, editId: uniq("editId") };
+  if (tab === "components") return { region: REGIONS, editId: uniq("editId"), metaId: uniq("metaId"), mascotId: uniq("mascotId"), series: uniq("series"), episode: uniq("episode") };
+  if (tab === "deliveries") return { partner: PARTNERS, vendor: VENDORS, region: REGIONS };
+  if (tab === "errors") return { region: REGIONS, partner: PARTNERS, vendor: VENDORS, status: STATUSES };
+  if (tab === "keystone") return { region: REGIONS, vendor: VENDORS, partner: PARTNERS };
+  return { region: REGIONS, partner: PARTNERS, vendor: VENDORS, replAvail: REPL_AVAIL, replStatus: REPL_STATUS };
+}
+const FILTER_LABELS = {
+  region: "Region", vendor: "Vendor Name", editId: "Edit ID", metaId: "Meta International ID",
+  mascotId: "Mascot WO / Pegasus ID", series: "Series Title", episode: "Episode Title",
+  partner: "Partner", status: "Partner Status", replAvail: "Replacement Available", replStatus: "Replacement Status"
+};
+function multi(tab, key, values) {
+  const selected = state.filters[tab].pick[key];
+  const allOn = !selected;
+  const summary = allOn ? "(All)" : selected.length === 0 ? "(None)" : selected.length === 1 ? selected[0] : "(Multiple values)";
+  const color = key === "vendor" ? VENDOR_COLOR : key === "partner" ? PARTNER_COLOR : key === "status" ? STATUS_COLOR : key === "replStatus" ? REPL_COLOR : null;
+  const boxes = [`<label><input type="checkbox" data-all ${allOn ? "checked" : ""}> (All)</label>`].concat(values.map(v => {
+    const on = allOn || selected.includes(v);
+    const dot = color && color[v] ? `<i class="swatch" style="background:${color[v]}"></i>` : "";
+    return `<label>${dot}<input type="checkbox" data-val="${esc(v)}" ${on ? "checked" : ""}> ${esc(v)}</label>`;
+  })).join("");
+  return `<label class="flabel">${FILTER_LABELS[key]}</label><div class="ms" data-key="${key}"><button type="button" class="ms-btn">${esc(summary)}</button><div class="ms-menu"><input class="ms-search" placeholder="Search" aria-label="Search ${esc(FILTER_LABELS[key])}">${boxes}</div></div>`;
+}
+function filters(tab, dateLabel, extraLegend) {
+  const f = state.filters[tab];
+  const spec = optionsFor(tab);
+  const ready = tab === "video" ? "" : `<label class="flabel">Domino Ready?</label><select class="sel" data-ready><option value="all" ${f.ready === "all" ? "selected" : ""}>(All)</option><option value="pass" ${f.ready === "pass" ? "selected" : ""}>pass</option><option value="fail" ${f.ready === "fail" ? "selected" : ""}>fail</option></select>`;
+  const menus = Object.entries(spec).map(([key, values]) => multi(tab, key, values)).join("");
+  return `<aside class="filters"><h2>Filters</h2><label class="flabel">${esc(dateLabel)}</label><div class="dates"><span>${esc(fmtDate(f.from))}</span><span>${esc(fmtDate(f.to))}</span></div><div class="dates"><input type="date" data-from value="${f.from}" aria-label="${esc(dateLabel)} start"><input type="date" data-to value="${f.to}" aria-label="${esc(dateLabel)} end"></div>${ready}${menus}${extraLegend || ""}<button class="reset" type="button" data-reset="${tab}">Reset filters</button></aside>`;
+}
+
+function assetRow(a, extra) {
+  const region = extra ? extra.region : a.region;
+  const qcDetail = extra ? extra.qcDetail : a.qcDetail;
+  const qcStatus = extra ? extra.qcStatus : a.qcStatus;
+  return {
+    pin: a.pin || 0,
+    pinKeystone: a.pinKeystone || 0,
+    vendor: a.vendor,
+    editId: a.editId,
+    cutId: a.cutId,
+    qcStatus,
+    qcDetail,
+    region,
+    ready: a.ready,
+    series: a.series,
+    season: a.season,
+    episode: a.episode,
+    episodeNum: a.episodeNum,
+    scrid: a.scrid,
+    metaId: a.metaId,
+    mascotId: a.mascotId,
+    packageType: a.packageType,
+    acqPackageStatus: a.acqPackageStatus,
+    workType: a.workType,
+    sid: a.sid,
+    received: fmtWhen(a.received, a.receivedClock),
+    registered: fmtWhen(a.received, a.registeredClock),
+    stamp: a.passportDisplay || (a.stamp ? fmtWhen(a.stamp, a.stampClock || "9:49:01 PM") : ""),
+    partner: a.partner,
+    partnerStatus: a.partnerStatus,
+    partnerDetail: a.partnerDetail,
+    acquired: fmtDate(a.received),
+    deltaClock: a.deltaClock || "0:00:10:17",
+    duration: hrs(a.durationHrs, a.durationHrs >= 20 ? 2 : 2),
+    durationSort: a.durationHrs
+  };
+}
+function expand(list) {
+  const rows = [];
+  const picked = state.filters[state.tab] && state.filters[state.tab].pick.region;
+  list.forEach(a => {
+    if (!picked || picked.includes(a.region)) rows.push(assetRow(a));
+    if (a.extraRegion && (!picked || picked.includes(a.extraRegion.region))) {
+      const extra = assetRow(a, a.extraRegion);
+      extra.pin = a.pin || 0;
+      extra.pinKeystone = a.pinKeystone || 0;
+      rows.push(extra);
+    }
+  });
+  return rows;
+}
+
+function renderKpi() {
+  const pass = DATA.assets;
+  const mean = pass.reduce((s, a) => s + a.durationHrs, 0) / pass.length;
+  const ready = pass.filter(a => a.stamp).length;
+  const delivered = new Set(DATA.deliveries.filter(d => d.vendor === "HBO CA").map(d => d.assetId)).size;
+  const repl = new Set(DATA.replacements.filter(r => r.inKpi).map(r => r.assetId)).size;
+  return `<div class="layout solo">${head("Domino KPI Dashboard")}<div class="grid g3">
+    ${card("Assets Ingested", num(pass.length))}
+    ${card("Domino Ready Assets", num(ready))}
+    <section class="card tip" tabindex="0"><h2>Total Errors/Failures</h2><div class="kpi blank"></div><div class="tipbox">Assets where partner delivery resulted in an error or failure status.</div></section>
+    ${card("Avg Assets Recieved -> Domino Ready", hrs(mean, 1))}
+    ${card("Assets With Replacement Available", num(repl))}
+    ${card("Assets Delivered", num(delivered))}
+  </div></div>`;
+}
+function renderVideo() {
+  const rows = videoPop();
+  const pass = rows.filter(a => a.ready === "pass");
+  const rate = rows.length ? (pass.length / rows.length * 100).toFixed(2) + "%" : "—";
+  const pristine = isPristine("video");
+  const byVendor = VENDORS.map(name => ({ name, value: pass.filter(a => a.vendor === name).length, color: VENDOR_COLOR[name], label: String(pass.filter(a => a.vendor === name).length) }));
+  const miniMap = new Map();
+  pass.forEach(a => { const k = a.vendor + "|pass"; miniMap.set(k, (miniMap.get(k) || 0) + 1); });
+  const mini = [...miniMap.entries()].map(([k, n]) => { const vendor = k.split("|")[0]; return { vendor, ready: "pass", stamps: n, pin: 1 }; });
+  const line = pristine ? LINES.video : weekPoints(pass, "stamp").map(([label, n]) => [label, n]);
+  const detail = expand(rows).map(r => Object.assign(r, { pin: r.pin }));
+  return `<div class="layout">${filters("video", "Passport Stamp Date", legend(VENDORS.map(v => ({ color: VENDOR_COLOR[v], label: v }))))}<div>
+    ${head("Domino Ready Video Assets Report", "video")}
+    <div class="grid g3">
+      ${card("Domino Ready Assets", num(pass.length))}
+      ${card("Pass vs Fail Rate", rate, "green")}
+      <section class="card"><h2>Domino Ready video assets Total</h2>${table([{ key: "vendor", label: "Vendor Name" }, { key: "ready", label: "Domino Ready?" }, { key: "stamps", label: "#Passport Stamps" }], mini, "mini")}</section>
+    </div>
+    <div class="grid g2even">
+      <section class="card chart-card"><h2>Domino Ready by Vendor</h2>${vBars(byVendor, "Domino ready assets by vendor")}<div class="axis-note">Vendor Name</div></section>
+      <section class="card chart-card"><h2>Weekly New Domino Ready</h2>${lineChart(line, "Weekly new Domino ready assets")}<div class="axis-note">Week of Passport Stamp Time</div></section>
+    </div>
+    ${detailSheet("Domino Ready Assets Detail", table([
+      ["vendor", "Vendor Name"], ["editId", "Edit ID"], ["cutId", "Cut ID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"]
+    ].map(([key, label]) => ({ key, label })), detail, "video"))}
+  </div></div>`;
+}
+function renderComponents() {
+  const rows = population("components");
+  const packages = rows.reduce((s, a) => s + a.packageCount, 0);
+  const full = rows.filter(a => a.packageType === "Full").length;
+  const comp = rows.filter(a => a.packageType === "Component").length;
+  return `<div class="layout">${filters("components", "Received Time Date", legend([{ color: "#6fbf62", label: "Almost Ready" }, { color: "#1aa3a0", label: "Complete" }, { color: "#f0a04a", label: "In Progress" }]))}<div>
+    ${head("Domino Ready Components Report", "components")}
+    <div class="grid g2even">
+      ${card("Assets Ingested", num(rows.length))}
+      ${card("Total Packages Received", num(packages))}
+    </div>
+    <div class="grid g2">
+      <section class="card chart-card"><h2>Series Completion Tracker</h2>${seriesChart(rows)}</section>
+      <section class="card chart-card"><h2>Recieved Packages by Package Type</h2>${donut([{ name: "Component", value: comp, color: "#7ed3ea" }, { name: "Full", value: full, color: "#14b8a6" }], full + comp)}</section>
+    </div>
+    ${detailSheet("Domino Ready components", table([
+      ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["received", "Received Time"], ["registered", "Registered Time"]
+    ].map(([key, label]) => ({ key, label })), expand(rows), "components"))}
+  </div></div>`;
+}
+function renderDeliveries() {
+  const rows = deliveryPop("deliveries");
+  const pristine = isPristine("deliveries");
+  const assets = new Set(rows.map(r => r.assetId)).size;
+  const ok = rows.filter(r => r.status === "Completed").length;
+  const rate = pristine ? "8.6%" : (rows.length ? (ok / rows.length * 100).toFixed(1) + "%" : "—");
+  const bars = PARTNERS.map(name => ({ name, value: rows.filter(r => r.partner === name).length, color: PARTNER_COLOR[name] }));
+  const line = pristine ? LINES.delivery : weekPoints(rows, "ack");
+  const detail = rows.map(r => ({
+    pin: r.pinDelivery || 0,
+    vendor: r.vendor, partner: r.partner, region: r.region, ready: r.ready,
+    stamp: r.stampDisplay, status: r.status, detail: r.detail, ack: fmtDate(r.ack)
+  }));
+  return `<div class="layout">${filters("deliveries", "Partner Ack Date", legend(PARTNERS.map(p => ({ color: PARTNER_COLOR[p], label: p }))))}<div>
+    ${head("Domino Ready Deliveries Report", "deliveries")}
+    <div class="grid g2even">
+      ${card("Assets Delivered", num(assets))}
+      ${card("Delivery Success Rate", rate, "green")}
+    </div>
+    <div class="grid g2even">
+      <section class="card chart-card"><h2>Deliveries by Partner/Destination</h2>${vBars(bars, "Deliveries by partner")}<div class="axis-note">Partner</div></section>
+      <section class="card chart-card"><h2>Weekly/Monthly Deliveries</h2>${lineChart(line, "Weekly deliveries")}<div class="axis-note">Week of PARTNER_ACK_DATE</div></section>
+    </div>
+    ${detailSheet("Domino Ready Delivery Detail", table([
+      ["vendor", "Vendor Name"], ["partner", "Partner"], ["region", "Region"], ["ready", "Domino Ready?"], ["stamp", "Passport Stamp Time"], ["status", "Partner Status"], ["detail", "Partner Status Detail"], ["ack", "Partner Ack Date"]
+    ].map(([key, label]) => ({ key, label })), detail, "deliveries"))}
+  </div></div>`;
+}
+function renderErrors() {
+  const rows = deliveryPop("errors");
+  const pristine = isPristine("errors");
+  const order = ["Hold", "Failure", "Error", "Processing", "Completed"];
+  const groups = PARTNERS.map(name => ({
+    name,
+    parts: order.map(status => ({ value: rows.filter(r => r.partner === name && r.status === status).length, color: STATUS_COLOR[status] })).filter(p => p.value)
+  })).filter(g => g.parts.length);
+  const line = pristine ? LINES.error : weekPoints(rows.filter(r => r.status === "Error" || r.status === "Failure" || r.status === "Hold"), "ack");
+  const detail = rows.map(r => ({
+    pin: r.pinError || 0,
+    vendor: r.vendor, partner: r.partner, editId: r.editId, status: r.status, detail: r.detail, region: r.region, ready: r.ready, stamps: r.passportStamps
+  }));
+  return `<div class="layout">${filters("errors", "Partner Ack Date", legend(STATUSES.map(s => ({ color: STATUS_COLOR[s], label: s }))))}<div>
+    ${head("Domino Ready Rejections/Errors Report", "errors")}
+    <div class="grid g2even">
+      <section class="card chart-card"><h2>Error Rate by Vendor/Partner</h2>${groups.length ? stacks(groups, "Errors by partner and status") : `<div class="axis-note">No marks in the current filter.</div>`}<div class="axis-note">Vendor Name · HBO CA</div></section>
+      <section class="card chart-card"><h2>Weekly/Monthly Errors</h2>${lineChart(line, "Weekly errors")}<div class="axis-note">Week of PARTNER_ACK_DATE</div></section>
+    </div>
+    ${detailSheet("Domino Ready rejections/errors", table([
+      ["vendor", "Vendor Name"], ["partner", "Partner"], ["editId", "Edit ID"], ["status", "Partner Status"], ["detail", "Partner Status Detail"], ["region", "Region"], ["ready", "Domino Ready?"], ["stamps", "#Passport Stamps"]
+    ].map(([key, label]) => ({ key, label })), detail, "errors"))}
+  </div></div>`;
+}
+function renderKeystone() {
+  const rows = population("keystone");
+  const pristine = isPristine("keystone");
+  const mean = rows.length ? rows.reduce((s, a) => s + a.durationHrs, 0) / rows.length : 0;
+  const sorted = rows.map(a => a.durationHrs).slice().sort((a, b) => a - b);
+  const mid = sorted.length ? (sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2) : 0;
+  const bars = VENDORS.map(name => {
+    const set = rows.filter(a => a.vendor === name);
+    const avg = set.length ? set.reduce((s, a) => s + a.durationHrs, 0) / set.length : 0;
+    const label = pristine && name === "HBO CA" ? "91.89 hrs" : (set.length ? hrs(avg, 2) : "0");
+    return { name, value: avg, color: VENDOR_COLOR[name], label };
+  }).filter(b => b.value);
+  const line = pristine ? LINES.keystone : monthPoints(rows);
+  const detail = expand(rows).map(r => Object.assign(r, { pin: r.pinKeystone || r.pin }));
+  return `<div class="layout">${filters("keystone", "Received Time Date", legend(VENDORS.map(v => ({ color: VENDOR_COLOR[v], label: v }))))}<div>
+    ${head("Keystone to Domino Ready Report", "keystone")}
+    <div class="grid g2even">
+      ${card("Avg Assets Recieved -> Domino Ready", rows.length ? (pristine ? "73.8 hrs" : hrs(mean, 1)) : "—")}
+      ${card("Median Ingest Duration", rows.length ? (pristine ? "16.4 hrs" : hrs(mid, 1)) : "—")}
+    </div>
+    <div class="grid g2even">
+      <section class="card chart-card"><h2>Ingest Duration by Vendor</h2>${bars.length ? vBars(bars, "Average ingest duration by vendor") : `<div class="axis-note">No marks in the current filter.</div>`}<div class="axis-note">Vendor Name</div></section>
+      <section class="card chart-card"><h2>Ingest Duration Trend</h2>${lineChart(line, "Ingest duration trend")}<div class="axis-note">Week of Received Time</div></section>
+    </div>
+    ${detailSheet("Ingest duration from Keystone to Domino readiness", table([
+      ["vendor", "Vendor Name"], ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["acquired", "Acquisition Received Date"], ["received", "Received Time"], ["registered", "Registered Time"], ["region", "Region"], ["ready", "Domino Ready?"], ["stamp", "Passport Stamp Time"], ["partnerStatus", "Partner Status"], ["partnerDetail", "Partner Status Detail"], ["partner", "Partner"], ["deltaClock", "Delta between received and registered"], ["duration", "Ingest duration"]
+    ].map(([key, label]) => ({ key, label, hi: key === "duration" })), detail, "keystone"))}
+  </div></div>`;
+}
+function monthPoints(rows) {
+  const m = new Map();
+  rows.forEach(a => {
+    const label = weekName(a.received);
+    if (!m.has(label)) m.set(label, []);
+    m.get(label).push(a.durationHrs);
+  });
+  return [...m.entries()].sort((a, b) => Date.parse(a[0]) - Date.parse(b[0])).map(([label, list]) => [label, Math.round(list.reduce((s, n) => s + n, 0) / list.length)]);
+}
+function renderReplacements() {
+  const rows = replPop();
+  const pristine = isPristine("replacements");
+  const order = ["Rejected", "No Replacement", "Accepted", "Carted"];
+  const vendors = [...new Set(rows.map(r => r.vendor))];
+  const groups = (vendors.length ? vendors : ["HBO CA"]).map(name => ({
+    name,
+    parts: order.map(status => ({ value: rows.filter(r => r.vendor === name && r.status === status).length, color: REPL_COLOR[status] })).filter(p => p.value)
+  })).filter(g => g.parts.length);
+  const line = pristine ? LINES.replacement : weekPoints(rows, "available");
+  const detail = rows.map(r => ({
+    pin: r.pin || 0,
+    vendor: r.vendor, scrid: r.scrid, metaId: r.metaId, packageType: r.packageType, series: r.series, season: r.season, episode: r.episode, episodeNum: r.episodeNum,
+    acqPackageStatus: r.acqPackageStatus, workType: r.workType, editId: r.editId, cutId: r.cutId, mascotId: r.mascotId, received: r.receivedDisplay, registered: r.registeredDisplay,
+    fulfillment: r.fulfillment, isRepl: r.isRepl, replCount: r.replCount, delta: r.deltaClock, region: r.region, ready: r.ready, which: r.which
+  }));
+  return `<div class="layout">${filters("replacements", "Replacement Available Date", legend(REPL_STATUS.map(s => ({ color: REPL_COLOR[s], label: s }))))}<div>
+    ${head("Domino Ready Replacements Report", "replacements")}
+    <div class="grid g2even">
+      <section class="card chart-card"><h2>Replacement Status by Vendor</h2>${groups.length ? stacks(groups, "Replacement status by vendor") : `<div class="axis-note">No marks in the current filter.</div>`}<div class="axis-note">Vendor Name</div></section>
+      <section class="card chart-card"><h2>Replacements Over Time</h2>${lineChart(line, "Replacements over time")}<div class="axis-note">Week of Replacement Available Date</div></section>
+    </div>
+    ${detailSheet("Domino Ready Replacements & Regional Acceptance", table([
+      ["vendor", "Vendor Name"], ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["packageType", "Package Type"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["editId", "Edit ID"], ["cutId", "Cut ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["received", "Received Time"], ["registered", "Registered Time"], ["fulfillment", "Fulfillment Type"], ["isRepl", "Is Replacement Available"], ["replCount", "No. of Replacements"], ["delta", "Delta between received and registered"], ["region", "Region"], ["ready", "Domino Ready?"], ["which", "Which Replacement?"]
+    ].map(([key, label]) => ({ key, label })), detail, "replacements"))}
+  </div></div>`;
+}
+
+const RENDER = { kpi: renderKpi, video: renderVideo, components: renderComponents, deliveries: renderDeliveries, errors: renderErrors, keystone: renderKeystone, replacements: renderReplacements };
+const sheetHeights = {};
+const sheetRest = {};
+
+function sheetMax() {
+  const tabs = document.getElementById("tabs");
+  const top = tabs ? tabs.getBoundingClientRect().bottom : 0;
+  return Math.max(240, window.innerHeight - top - 8);
+}
+function clearSheet(sheet) {
+  sheet.classList.remove("raised");
+  sheet.style.left = "";
+  sheet.style.width = "";
+  sheet.style.height = "";
+}
+function placeSheet(sheet, height) {
+  const host = sheet.parentElement;
+  const box = host.getBoundingClientRect();
+  const rest = sheetRest[state.tab] || 180;
+  const h = Math.min(sheetMax(), Math.max(rest, height));
+  sheet.classList.add("raised");
+  sheet.style.left = box.left + "px";
+  sheet.style.width = box.width + "px";
+  sheet.style.height = h + "px";
+  return h;
+}
+function mountSheet() {
+  const sheet = document.querySelector("[data-sheet]");
+  if (!sheet) return;
+  const handle = sheet.querySelector(".sheet-handle");
+  sheetRest[state.tab] = sheet.offsetHeight;
+  if (sheetHeights[state.tab]) placeSheet(sheet, sheetHeights[state.tab]);
+  handle.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const startY = e.clientY;
+    const startH = sheet.classList.contains("raised") ? sheet.getBoundingClientRect().height : sheet.offsetHeight;
+    const move = (ev) => {
+      const next = startH + (startY - ev.clientY);
+      const applied = placeSheet(sheet, next);
+      sheetHeights[state.tab] = applied <= sheetRest[state.tab] + 8 ? null : applied;
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (!sheetHeights[state.tab]) clearSheet(sheet);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  });
+  handle.addEventListener("keydown", (e) => {
+    if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const rest = sheetRest[state.tab];
+    const max = sheetMax();
+    const current = sheet.classList.contains("raised") ? sheet.getBoundingClientRect().height : rest;
+    const next = e.key === "End" ? max : e.key === "Home" ? rest : e.key === "ArrowUp" ? current + 80 : current - 80;
+    if (next <= rest + 4) {
+      sheetHeights[state.tab] = null;
+      clearSheet(sheet);
+    } else {
+      sheetHeights[state.tab] = placeSheet(sheet, next);
+    }
+  });
+}
+
+function renderTabs() {
+  document.getElementById("tabs").innerHTML = TABS.map(t => `<button class="tab ${t.id === state.tab ? "active" : ""}" role="tab" aria-selected="${t.id === state.tab}" data-tab="${t.id}">${esc(t.label)}</button>`).join("");
+}
+function render() {
+  renderTabs();
+  document.getElementById("stage").innerHTML = RENDER[state.tab]();
+  document.title = TABS.find(t => t.id === state.tab).title + " · Domino Dashboard V2";
+  mountSheet();
+}
+function setTab(id) {
+  state.tab = id;
+  history.replaceState(null, "", "#" + id);
+  render();
+}
+function boot() {
+  const fromHash = location.hash.replace("#", "");
+  if (TABS.some(t => t.id === fromHash)) state.tab = fromHash;
+  document.body.addEventListener("click", evt => {
+    const tab = evt.target.closest("[data-tab]");
+    if (tab && evt.target.closest(".tabs")) { setTab(tab.dataset.tab); return; }
+    const reset = evt.target.closest("[data-reset]");
+    if (reset) { state.filters[reset.dataset.reset] = clone(DEFAULTS[reset.dataset.reset]); state.sort[reset.dataset.reset] = null; render(); return; }
+    const sort = evt.target.closest("th[data-sort]");
+    if (sort) {
+      const key = sort.dataset.sort;
+      const tabId = sort.dataset.tab;
+      const cur = state.sort[tabId];
+      state.sort[tabId] = { key, dir: cur && cur.key === key && cur.dir === "asc" ? "desc" : "asc" };
+      render();
+      return;
+    }
+    const btn = evt.target.closest(".ms-btn");
+    if (btn) {
+      const ms = btn.parentElement;
+      const open = ms.classList.contains("open");
+      document.querySelectorAll(".ms.open").forEach(el => el.classList.remove("open"));
+      if (!open) ms.classList.add("open");
+      return;
+    }
+    if (!evt.target.closest(".ms")) document.querySelectorAll(".ms.open").forEach(el => el.classList.remove("open"));
+  });
+  document.body.addEventListener("change", evt => {
+    const aside = evt.target.closest(".filters");
+    if (!aside) return;
+    const tab = state.tab;
+    if (evt.target.dataset.from) state.filters[tab].from = evt.target.value;
+    if (evt.target.dataset.to) state.filters[tab].to = evt.target.value;
+    if (evt.target.dataset.ready !== undefined && evt.target.matches("[data-ready]")) state.filters[tab].ready = evt.target.value;
+    const ms = evt.target.closest(".ms");
+    if (ms && (evt.target.dataset.val !== undefined || evt.target.dataset.all !== undefined)) {
+      const values = [...ms.querySelectorAll("input[data-val]")];
+      const all = ms.querySelector("input[data-all]");
+      if (evt.target.dataset.all !== undefined) values.forEach(box => { box.checked = all.checked; });
+      else all.checked = values.every(box => box.checked);
+      const picked = values.filter(box => box.checked).map(box => box.dataset.val);
+      if (all.checked) delete state.filters[tab].pick[ms.dataset.key];
+      else state.filters[tab].pick[ms.dataset.key] = picked;
+    }
+    render();
+  });
+  document.body.addEventListener("input", evt => {
+    if (!evt.target.classList.contains("ms-search")) return;
+    const q = evt.target.value.toLowerCase();
+    evt.target.parentElement.querySelectorAll("label").forEach(label => {
+      const text = label.textContent.toLowerCase();
+      label.style.display = text.includes("(all)") || text.includes(q) ? "" : "none";
+    });
+  });
+  window.addEventListener("resize", () => {
+    const sheet = document.querySelector("[data-sheet].raised");
+    if (sheet && sheetHeights[state.tab]) placeSheet(sheet, sheetHeights[state.tab]);
+  });
+  render();
+}
+if (typeof document !== "undefined") boot();
+</script>
+</body>
+</html>
