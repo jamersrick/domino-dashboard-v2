@@ -75,6 +75,12 @@
   .subtab:hover { color: var(--title); }
   .subtab.active { color: var(--title); font-weight: 650; border-bottom-color: var(--title); background: #f7faff; }
   .comp-note { margin: -4px 0 12px; color: var(--muted); font-size: 12.5px; }
+  .comp-toggle { border: 0; background: transparent; color: var(--title); cursor: pointer; font-weight: 700; margin-right: 6px; padding: 0; }
+  td.vendor-cell { text-align: left; }
+  tr.comp-open > td { background: #f4f8ff; }
+  tr.comp-nest > td { background: #f7faff; padding: 8px 12px 12px 36px; text-align: left; }
+  .nest-table { width: auto; min-width: 640px; background: #fff; border: 1px solid var(--line); }
+  .nest-table th, .nest-table td { text-align: left; background: #fff; }
   .stage { padding: 14px 16px 28px; }
   .layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 14px; align-items: start; }
   .layout.solo { grid-template-columns: minmax(0, 1fr); }
@@ -742,14 +748,7 @@ function audit(d) {
 }
 
 const DATA = build();
-const state = { tab: "kpi", sort: {}, filters: clone(DEFAULTS), compView: "contentType" };
-const COMP_VIEWS = [
-  { id: "contentType", label: "Content Type" },
-  { id: "descriptor", label: "Descriptor" },
-  { id: "usage", label: "Usage" },
-  { id: "language", label: "Language" }
-];
-const COMP_COLORS = ["#4f78c8", "#1aa3a0", "#e2b422", "#ef8d2a", "#e15d5d", "#7dbb4a", "#8b6cc1", "#5b7c99"];
+const state = { tab: "kpi", sort: {}, filters: clone(DEFAULTS), openComponents: {} };
 
 function sameSet(a, b) {
   if (!a && !b) return true;
@@ -1001,7 +1000,8 @@ function assetRow(a, extra) {
     acquired: fmtDate(a.received),
     deltaClock: a.deltaClock || "0:00:10:17",
     duration: hrs(a.durationHrs, a.durationHrs >= 20 ? 2 : 2),
-    durationSort: a.durationHrs
+    durationSort: a.durationHrs,
+    parts: a.parts || []
   };
 }
 function expand(list) {
@@ -1061,56 +1061,53 @@ function renderVideo() {
     ].map(([key, label]) => ({ key, label })), detail, "video"))}
   </div></div>`;
 }
-function componentLines(assets) {
-  const lines = [];
-  assets.forEach(a => {
-    (a.parts || []).forEach(p => lines.push({
-      pin: a.pin || 0,
-      vendor: a.vendor,
-      series: a.series,
-      packageType: a.packageType || "",
-      scrid: a.scrid,
-      packageId: a.packageId || "",
-      contentType: p.contentType,
-      descriptor: p.descriptor,
-      usage: p.usage,
-      language: p.language
-    }));
-  });
-  return lines;
+function componentsTable(list) {
+  const columns = [
+    ["vendor", "Vendor Name"], ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["received", "Received Time"], ["registered", "Registered Time"]
+  ].map(([key, label]) => ({ key, label }));
+  const sorted = expand(list);
+  const sort = state.sort.components;
+  if (sort) {
+    sorted.sort((a, b) => {
+      const av = a[sort.key] ?? "";
+      const bv = b[sort.key] ?? "";
+      const an = Number(av), bn = Number(bv);
+      const c = (!Number.isNaN(an) && !Number.isNaN(bn) && av !== "" && bv !== "") ? an - bn : String(av).localeCompare(String(bv));
+      return sort.dir === "asc" ? c : -c;
+    });
+  } else {
+    sorted.sort((a, b) => (b.pin || 0) - (a.pin || 0));
+  }
+  const head = columns.map(c => `<th data-sort="${esc(c.key)}" data-tab="components">${esc(c.label)}</th>`).join("");
+  const body = sorted.length ? sorted.map(r => {
+    const key = r.editId + "|" + r.region + "|" + r.scrid;
+    const open = !!state.openComponents[key];
+    const parts = r.parts || [];
+    const toggle = parts.length ? `<button type="button" class="comp-toggle" data-expand="${esc(key)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} package components">${open ? "▾" : "▸"}</button>` : "";
+    const parent = `<tr class="${open ? "comp-open" : ""}">${columns.map(c => `<td class="${c.key === "vendor" ? "vendor-cell" : ""}">${c.key === "vendor" ? toggle : ""}${esc(r[c.key] ?? "")}</td>`).join("")}</tr>`;
+    if (!open) return parent;
+    const nestedHead = ["Content Type", "Descriptor", "Usage", "Language"].map(label => `<th>${label}</th>`).join("");
+    const nestedBody = parts.length ? parts.map(p => `<tr><td>${esc(p.contentType)}</td><td>${esc(p.descriptor)}</td><td>${esc(p.usage)}</td><td>${esc(p.language)}</td></tr>`).join("") : `<tr><td class="empty" colspan="4">No components on this package.</td></tr>`;
+    return parent + `<tr class="comp-nest"><td colspan="${columns.length}"><table class="nest-table"><thead><tr>${nestedHead}</tr></thead><tbody>${nestedBody}</tbody></table></td></tr>`;
+  }).join("") : `<tr><td class="empty" colspan="${columns.length}">No rows match these filters.</td></tr>`;
+  return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><div class="foot">${num(sorted.length)} row${sorted.length === 1 ? "" : "s"}</div>`;
 }
 function renderComponents() {
   const rows = population("components");
   const packages = rows.reduce((s, a) => s + a.packageCount, 0);
   const full = rows.filter(a => a.packageType === "Full").length;
   const comp = rows.filter(a => a.packageType === "Component").length;
-  const lines = componentLines(rows);
-  const view = COMP_VIEWS.find(v => v.id === state.compView) || COMP_VIEWS[0];
-  const counts = new Map();
-  lines.forEach(line => counts.set(line[view.id], (counts.get(line[view.id]) || 0) + 1));
-  const bars = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name, value], i) => ({ name, value, color: COMP_COLORS[i % COMP_COLORS.length], label: String(value) }));
-  const subtabs = `<div class="subtabs" role="tablist">${COMP_VIEWS.map(v => `<button type="button" class="subtab ${v.id === view.id ? "active" : ""}" role="tab" aria-selected="${v.id === view.id}" data-comp-view="${v.id}">${esc(v.label)}</button>`).join("")}</div>`;
   return `<div class="layout">${filters("components", "Received Time Date", legend([{ color: "#6fbf62", label: "Almost Ready" }, { color: "#1aa3a0", label: "Complete" }, { color: "#f0a04a", label: "In Progress" }]))}<div>
     ${head("Domino Ready Components Report", "components")}
-    <div class="grid g3">
+    <div class="grid g2even">
       ${card("Assets Ingested", num(rows.length))}
       ${card("Total Packages Received", num(packages))}
-      ${card("Package Components", num(lines.length))}
     </div>
     <div class="grid g2">
       <section class="card chart-card"><h2>Series Completion Tracker</h2>${seriesChart(rows)}</section>
       <section class="card chart-card"><h2>Recieved Packages by Package Type</h2>${donut([{ name: "Component", value: comp, color: "#7ed3ea" }, { name: "Full", value: full, color: "#14b8a6" }], full + comp)}</section>
     </div>
-    ${subtabs}
-    <p class="comp-note">Full packages include video, audio, and subtitles. Each Full package has at least video and audio. Component packages include only audio and subtitles, and the mix and count vary by package.</p>
-    <section class="card chart-card"><h2>Components by ${esc(view.label)}</h2>${bars.length ? vBars(bars, "Components by " + view.label) : `<div class="axis-note">No components in the current filter.</div>`}<div class="axis-note">${esc(view.label)}</div></section>
-    ${detailSheet("Package Components", table([
-      ["vendor", "Vendor Name"], ["series", "Series Title"], ["packageType", "Package Type"], ["scrid", "Scrid"], ["packageId", "Package ID"],
-      ["contentType", "Content Type"], ["descriptor", "Descriptor"], ["usage", "Usage"], ["language", "Language"]
-    ].map(([key, label]) => ({ key, label, hi: key === view.id })), lines, "components-parts"))}
-    <section class="card"><h2>Domino Ready components</h2>${table([
-      ["vendor", "Vendor Name"], ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["received", "Received Time"], ["registered", "Registered Time"]
-    ].map(([key, label]) => ({ key, label })), expand(rows), "components")}</section>
+    <section class="card"><h2>Domino Ready components</h2>${componentsTable(rows)}</section>
   </div></div>`;
 }
 function renderDeliveries() {
@@ -1318,8 +1315,13 @@ function boot() {
   const fromHash = location.hash.replace("#", "");
   if (TABS.some(t => t.id === fromHash)) state.tab = fromHash;
   document.body.addEventListener("click", evt => {
-    const compView = evt.target.closest("[data-comp-view]");
-    if (compView) { state.compView = compView.dataset.compView; render(); return; }
+    const expand = evt.target.closest("[data-expand]");
+    if (expand) {
+      const key = expand.dataset.expand;
+      state.openComponents[key] = !state.openComponents[key];
+      render();
+      return;
+    }
     const tab = evt.target.closest("[data-tab]");
     if (tab && evt.target.closest(".tabs")) { setTab(tab.dataset.tab); return; }
     const reset = evt.target.closest("[data-reset]");
