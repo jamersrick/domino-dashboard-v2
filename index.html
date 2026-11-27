@@ -1065,13 +1065,11 @@ function componentsTable(list) {
   const columns = [
     ["vendor", "Vendor Name"], ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["received", "Received Time"], ["registered", "Registered Time"]
   ].map(([key, label]) => ({ key, label }));
-  const picked = state.filters.components && state.filters.components.pick.region;
   const sorted = list.map(a => {
     const row = assetRow(a);
     const regions = [a.region];
     if (a.extraRegion && a.extraRegion.region && a.extraRegion.region !== a.region) regions.push(a.extraRegion.region);
-    const shown = picked ? regions.filter(region => picked.includes(region)) : regions;
-    row.region = (shown.length ? shown : regions).join(", ");
+    row.region = regions.join(", ");
     return row;
   });
   const sort = state.sort.components;
