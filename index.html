@@ -1066,6 +1066,7 @@ function componentLines(assets) {
   assets.forEach(a => {
     (a.parts || []).forEach(p => lines.push({
       pin: a.pin || 0,
+      vendor: a.vendor,
       series: a.series,
       packageType: a.packageType || "",
       scrid: a.scrid,
@@ -1104,11 +1105,11 @@ function renderComponents() {
     <p class="comp-note">Full packages include video, audio, and subtitles. Each Full package has at least video and audio. Component packages include only audio and subtitles, and the mix and count vary by package.</p>
     <section class="card chart-card"><h2>Components by ${esc(view.label)}</h2>${bars.length ? vBars(bars, "Components by " + view.label) : `<div class="axis-note">No components in the current filter.</div>`}<div class="axis-note">${esc(view.label)}</div></section>
     ${detailSheet("Package Components", table([
-      ["series", "Series Title"], ["packageType", "Package Type"], ["scrid", "Scrid"], ["packageId", "Package ID"],
+      ["vendor", "Vendor Name"], ["series", "Series Title"], ["packageType", "Package Type"], ["scrid", "Scrid"], ["packageId", "Package ID"],
       ["contentType", "Content Type"], ["descriptor", "Descriptor"], ["usage", "Usage"], ["language", "Language"]
     ].map(([key, label]) => ({ key, label, hi: key === view.id })), lines, "components-parts"))}
     <section class="card"><h2>Domino Ready components</h2>${table([
-      ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["received", "Received Time"], ["registered", "Registered Time"]
+      ["vendor", "Vendor Name"], ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["received", "Received Time"], ["registered", "Registered Time"]
     ].map(([key, label]) => ({ key, label })), expand(rows), "components")}</section>
   </div></div>`;
 }
