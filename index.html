@@ -1065,7 +1065,15 @@ function componentsTable(list) {
   const columns = [
     ["vendor", "Vendor Name"], ["scrid", "Scrid Edit"], ["metaId", "Meta International ID"], ["series", "Series Title"], ["season", "#Season"], ["episode", "Episode Title"], ["episodeNum", "#Episode"], ["editId", "Edit ID"], ["mascotId", "Mascot WO / Pegasus ID"], ["packageType", "Package Type"], ["acqPackageStatus", "Acq Package Status"], ["workType", "Work Type"], ["sid", "SID"], ["qcStatus", "Acq QC Status"], ["qcDetail", "Acq QC Status Details"], ["region", "Region"], ["ready", "Domino Ready?"], ["received", "Received Time"], ["registered", "Registered Time"]
   ].map(([key, label]) => ({ key, label }));
-  const sorted = expand(list);
+  const picked = state.filters.components && state.filters.components.pick.region;
+  const sorted = list.map(a => {
+    const row = assetRow(a);
+    const regions = [a.region];
+    if (a.extraRegion && a.extraRegion.region && a.extraRegion.region !== a.region) regions.push(a.extraRegion.region);
+    const shown = picked ? regions.filter(region => picked.includes(region)) : regions;
+    row.region = (shown.length ? shown : regions).join(", ");
+    return row;
+  });
   const sort = state.sort.components;
   if (sort) {
     sorted.sort((a, b) => {
@@ -1107,7 +1115,7 @@ function renderComponents() {
       <section class="card chart-card"><h2>Series Completion Tracker</h2>${seriesChart(rows)}</section>
       <section class="card chart-card"><h2>Recieved Packages by Package Type</h2>${donut([{ name: "Component", value: comp, color: "#7ed3ea" }, { name: "Full", value: full, color: "#14b8a6" }], full + comp)}</section>
     </div>
-    <section class="card"><h2>Domino Ready components</h2>${componentsTable(rows)}</section>
+    ${detailSheet("Domino Ready components", componentsTable(rows))}
   </div></div>`;
 }
 function renderDeliveries() {
